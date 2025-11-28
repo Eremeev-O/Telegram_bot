@@ -12,27 +12,27 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import pro.sky.telegrambot.model.NotificationTask;
 import pro.sky.telegrambot.repository.NotificationTaskRepository;
+import pro.sky.telegrambot.service.NotificationInService;
 
 import javax.annotation.PostConstruct;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Iterator;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Service
 public class TelegramBotUpdatesListener implements UpdatesListener {
 
     private Logger logger = LoggerFactory.getLogger(TelegramBotUpdatesListener.class);
     private final NotificationTaskRepository notificationTaskRepository;
+    private final NotificationInService notificationInService;
 
     @Autowired
     private TelegramBot telegramBot;
 
-    public TelegramBotUpdatesListener(NotificationTaskRepository notificationTaskRepository) {
+    public TelegramBotUpdatesListener(NotificationTaskRepository notificationTaskRepository, NotificationInService notificationInService) {
         this.notificationTaskRepository = notificationTaskRepository;
+        this.notificationInService = notificationInService;
     }
 
     @PostConstruct
@@ -42,26 +42,12 @@ public class TelegramBotUpdatesListener implements UpdatesListener {
 
     @Override
     public int process(List<Update> updates) {
-        String regex = "(\\d{2}\\.\\d{2}\\.\\d{4}\\s\\d{2}:\\d{2})(\\s+)(.+)";
-        Pattern pattern = Pattern.compile(regex);
         updates.forEach(update -> {
             logger.info("Processing update: {}", update);
-            String mess = update.message().text();
-            Matcher matcher = pattern.matcher(mess);
+            notificationInService.messageIn(update);
 
-            if (matcher.matches()) {
-                String dateTime = matcher.group(1);
-                String newMessage = matcher.group(3);
-                LocalDateTime lDateTime = LocalDateTime.parse(dateTime, DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"));
-                Long chatId = update.message().chat().id();
-                NotificationTask dataInTelegramm = new NotificationTask(chatId, newMessage, lDateTime);
-                notificationTaskRepository.save(dataInTelegramm);
-            }
 
-            if (update.message().text().equals("/start")) {
-                long chatId = update.message().chat().id();
-                telegramBot.execute(new SendMessage(chatId, "Великий и могучий приветствует тебя, Засранец!"));
-            }
+
         });
         return UpdatesListener.CONFIRMED_UPDATES_ALL;
     }
